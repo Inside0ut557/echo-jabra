@@ -10,6 +10,16 @@ Experimental Linux user service for a dedicated USB Speak 750 (0b0e:24b0) and [L
 
 A field test on a Teams-certified 750 showed green dots during requests. Physical mute lit the red perimeter and prevented wake-up until released. The separate hold test showed blinking. A short thinking phase may look steady. Call indicators can affect audio on some firmware. Avoid concurrent calls. The program never requests ringing or hardware mute. Every output is a complete HID report and the mute bit is zero. Hardware mute is independent of LVA software mute. Verify privacy after installation and reconnects, including pressing mute during a reply. Stop the service if mute clears unexpectedly.
 
+## v0.2 • Sendspin timing
+
+The first listening indicator waits 250 ms so Sendspin has time to stop the music. This only delays the USB off-hook signal. It leaves microphone capture and voice processing alone. A Speak 750 MS field test with LVA configured for `--sendspin-player-duck-mode stop` eliminated a brief pre-chime volume surge. The lights, chime, spoken answer and music restart all worked in that test. The precise cause of the surge is unconfirmed.
+
+Set `ECHO_JABRA_DELAY_MS` in the bridge service environment or pass `--wake-delay-ms` directly (0–2000 ms, zero restores immediate activation). Preview shows the intended modes without timing or hardware writes. Software mute, idle, errors and disconnect cancel pending activation. A change to thinking or TTS supersedes it immediately.
+
+### Upgrading from v0.1
+
+Stop any temporary foreground test with Ctrl+C. From a fresh checkout, run `bash upgrade.sh` as the regular satellite user. The script checks the installed v0.1 file, runs tests, saves a backup beside it, replaces only the bridge and restarts its enabled user service. It checks the current service journal for a successful device open and restores the backup if startup fails. The existing installer, udev rule, LVA and Sendspin settings are unchanged. For manual rollback, copy the printed backup over `~/.local/share/echo-jabra/echo_jabra.py` and restart `echo-jabra.service` with `systemctl --user restart echo-jabra.service`.
+
 ## v0.1 hardware baseline
 
 Tested with a Dell Chromebox running Ubuntu, PipeWire, a USB Speak 750 MS and Linux Voice Assistant 2.2.2.dev8 (eed86e1fc). The installed service resumed voice-triggered indicators after reboot. The Speak 410 and 710 are untested and the hardware filter excludes them.
@@ -43,4 +53,4 @@ Unplug and reconnect USB after removal to reset device ownership. To preview wit
 
 ## Behavior and limits
 
-Some builds report starting during successful requests. Follow explicit state events during startup once software mute is known to be off. Explicit disconnected suppresses active outputs. Repeated reports are suppressed. On a normal stop or WebSocket loss the bridge attempts to clear its active indicator. A 120-second unchanged active output times out. An abrupt kill, power failure or USB removal can prevent cleanup. USB rediscovery after unplugging may wait until the next write. Run the five simulated tests and verify behavior on your own hardware before relying on it.
+Some builds report starting during successful requests. Follow explicit state events during startup once software mute is known to be off. Explicit disconnected suppresses active outputs. Repeated reports are suppressed. On a normal stop or WebSocket loss the bridge attempts to clear its active indicator. A 120-second unchanged active output times out. An abrupt kill, power failure or USB removal can prevent cleanup. USB rediscovery after unplugging may wait until the next write. Run the simulated tests and verify behavior on your own hardware before relying on it.

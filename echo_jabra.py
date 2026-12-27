@@ -68,12 +68,16 @@ def send(fd, mode):
         raise OSError("Short HID write")
 
 
-async def session(ws, live):
+DEFAULT_DELAY_MS = 250
+
+
+async def session(ws, live, delay_ms=DEFAULT_DELAY_MS):
     hello = json.loads(await asyncio.wait_for(ws.recv(), 5))
     if hello.get("event") != "hello" or hello.get("data", {}).get("api_version") != "v2":
         raise ValueError("Expected LVA v2 hello")
     status = Status()
     last = 0
+    pending = False
     deadline = None
     fd = None
     print("LVA v2 ready", flush=True)
@@ -88,6 +92,12 @@ async def session(ws, live):
                 timeout = max(0, deadline - time.monotonic()) if deadline else None
                 msg = json.loads(await asyncio.wait_for(ws.recv(), timeout))
             except asyncio.TimeoutError:
+                if pending:
+                    pending = False
+                    send(fd, 1)
+                    last = 1
+                    deadline = time.monotonic() + 120
+                    continue
                 if live:
                     send(fd, 0)
                 last = 0
@@ -97,6 +107,17 @@ async def session(ws, live):
             mode = status.update(msg)
             if mode is None:
                 continue
+            # Keep receiving state changes while Sendspin stops. Start one
+            # deadline per wake, even when speech follows immediately.
+            if (live and delay_ms and not last and mode == 1
+                    and status.state in ("wake_word", "listening", "speech_detected")):
+                if not pending:
+                    pending = True
+                    deadline = time.monotonic() + delay_ms / 1000
+                continue
+            if pending:
+                pending = False
+                deadline = None
             if not live:
                 print(time.strftime("%T"), msg["event"], status.state,
                   status.link,
@@ -116,18 +137,18 @@ async def session(ws, live):
                 os.close(fd)
 
 
-async def main(live):
+async def main(live, delay_ms):
     from websockets.asyncio.client import connect
     from websockets.exceptions import WebSocketException
     if live and os.geteuid() == 0:
         raise SystemExit("Run as the regular user with device-specific access")
-    print("LIVE • experimental call indicators" if live else "PREVIEW • no HID access or LVA commands", flush=True)
+    print(f"LIVE • experimental call indicators • wake delay {delay_ms} ms" if live else "PREVIEW • no HID access or LVA commands", flush=True)
     asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, asyncio.current_task().cancel)
     while True:
         try:
             async with connect(URL, proxy=None, open_timeout=5, close_timeout=2,
                                ping_interval=10, ping_timeout=5) as ws:
-                await session(ws, live)
+                await session(ws, live, delay_ms)
         except PermissionError:
             print("Permission denied. Check the Jabra udev rule.", flush=True)
             await asyncio.sleep(10)
@@ -139,7 +160,12 @@ async def main(live):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live", action="store_true", help="write experimental call indicators")
+    parser.add_argument("--wake-delay-ms", type=int, default=os.getenv("ECHO_JABRA_DELAY_MS", str(DEFAULT_DELAY_MS)),
+                        help="Delay first listening indicator by 0–2000 ms (default 250)")
+    args = parser.parse_args()
+    if not 0 <= args.wake_delay_ms <= 2000:
+        parser.error("--wake-delay-ms must be between 0 and 2000")
     try:
-        asyncio.run(main(parser.parse_args().live))
+        asyncio.run(main(args.live, args.wake_delay_ms))
     except (KeyboardInterrupt, asyncio.CancelledError):
         pass
