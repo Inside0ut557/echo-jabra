@@ -1,0 +1,11 @@
+[Unit]
+Description=Project ECHO Jabra Speak 750 indicators
+After=echo.service
+[Service]
+ExecStart=%h/echo/linux-voice-assistant/.venv/bin/python -I -u %h/.local/share/echo-jabra/echo_jabra.py --live
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX AF_INET
+[Install]
+WantedBy=default.target
