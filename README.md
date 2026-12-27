@@ -10,6 +10,29 @@ Experimental Linux user service for a dedicated USB Speak 750 (0b0e:24b0) and [L
 
 A field test on a Teams-certified 750 showed green dots during requests. Physical mute lit the red perimeter and prevented wake-up until released. The separate hold test showed blinking. A short thinking phase may look steady. Call indicators can affect audio on some firmware. Avoid concurrent calls. The program never requests ringing or hardware mute. Every output is a complete HID report and the mute bit is zero. Hardware mute is independent of LVA software mute. Verify privacy after installation and reconnects, including pressing mute during a reply. Stop the service if mute clears unexpectedly.
 
+## v0.3 • Optional music fade
+
+The Speak 750 MS test setup used Sendspin CLI 1.0.1 with `--output pulse`, LVA with `--sendspin-player-duck-mode pulse`, and **Duck volume reduction** set to **100%** in Home Assistant. Keep the bridge's default 250 ms wake delay. The music timeline continues silently during a request. LVA waits 550 ms before restoring the stream in 40 steps spaced 25 ms apart. The listener reported a smooth return after the LEDs went out. The delay alone had left a brief volume surge.
+
+This optional helper modifies the installed [LVA Pulse stream module](https://github.com/OHF-Voice/linux-voice-assistant/blob/eed86e1fc/linux_voice_assistant/sendspin/pulse_stream_ducker.py) for all ducking events in that installation. It leaves the bridge, systemd units and Home Assistant settings alone. It requires the tested source revision and accepts the original, delay-only and completed field patches. Run from this repo as the satellite user with playback paused.
+
+    py="$HOME/echo/linux-voice-assistant/.venv/bin/python"
+    "$py" music_fade.py status
+    "$py" music_fade.py apply && systemctl --user restart echo.service
+
+Skip apply if status reports `fade installed`. The helper verifies or creates a stock backup beside the module ending in `.py.pre-release-delay`. To restore stock before upgrading LVA, run the following from the same directory.
+
+    "$HOME/echo/linux-voice-assistant/.venv/bin/python" music_fade.py remove && systemctl --user restart echo.service
+
+A changed upstream module requires review. Leave the source check in place. A service restart during the fade may interrupt volume restoration.
+
+### Playback check
+
+After reboot, start music and ask the time. Listen for silence under the reply and a smooth return. Check that pause, resume and stop affect only the intended queue. If using custom Home Assistant sentence automations, route each satellite's device ID to its own Music Assistant player. The tested automation maps stop to pause to preserve the queue.
+
+    systemctl --user show echo.service echo-jabra.service echo-music.service -p Id -p ActiveState -p NRestarts
+    journalctl --user -b -u echo.service -u echo-jabra.service -o cat --no-pager | grep -E 'Speak 750 opened|wake delay|Connected to Home Assistant|socket .*reachable|ECHO: fading'
+
 ## v0.2 • Sendspin timing
 
 The first listening indicator waits 250 ms so Sendspin has time to stop the music. This only delays the USB off-hook signal. It leaves microphone capture and voice processing alone. A Speak 750 MS field test with LVA configured for `--sendspin-player-duck-mode stop` eliminated a brief pre-chime volume surge. The lights, chime, spoken answer and music restart all worked in that test. The precise cause of the surge is unconfirmed.
