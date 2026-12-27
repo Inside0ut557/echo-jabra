@@ -10,6 +10,12 @@ Experimental Linux user service for a dedicated USB Speak 750 (0b0e:24b0) and [L
 
 A field test on a Teams-certified 750 showed green dots during requests. Physical mute lit the red perimeter and prevented wake-up until released. The separate hold test showed blinking. A short thinking phase may look steady. Call indicators can affect audio on some firmware. Avoid concurrent calls. The program never requests ringing or hardware mute. Every output is a complete HID report and the mute bit is zero. Hardware mute is independent of LVA software mute. Verify privacy after installation and reconnects, including pressing mute during a reply. Stop the service if mute clears unexpectedly.
 
+## v0.4 • Train a local Hey Lexi wake word
+
+[Enrollment and recovery guide](HEY_LEXI.md) · [Trainer](hey_lexi_v2.py) · [Private backup helper](backup_lexi.sh)
+
+This optional trainer builds a personal openWakeWord model using the default microphone. It runs independently of the indicator service. The regular bridge installer never starts enrollment. Keep generated models and checkpoints private.
+
 ## v0.3 • Optional music fade
 
 The Speak 750 MS test setup used Sendspin CLI 1.0.1 with `--output pulse`, LVA with `--sendspin-player-duck-mode pulse`, and **Duck volume reduction** set to **100%** in Home Assistant. Keep the bridge's default 250 ms wake delay. The music timeline continues silently during a request. LVA waits 550 ms before restoring the stream in 40 steps spaced 25 ms apart. The listener reported a smooth return after the LEDs went out. The delay alone had left a brief volume surge.
